@@ -1,8 +1,3 @@
-https://jamildo.com/manifestacoes-culturais-locais/atracoes-nacionais-do-fig-e-festival-viva-garanhuns-sao-divulgadas.html
-https://jamildo.com/politica/cayo-albino-conquista-apoio-da-prefeita-de-jupi-rivanda-freire.html
-https://jamildo.com/cidades/governo-do-estado-assina-contrato-para-reforma-do-mercado-de-cavaleiro.html
-https://jamildo.com/economia/tce-aponta-degradacao-precoce-e-generalizada-do-asfalto-em-obra-de-raquel-lyra.html
-https://jamildo.com/cidades/de-volta-ao-estado-raquel-lyra-e-victor-marques-tem-primeiras-agendas-depois-de-viagem-a-europa.html
 https://jamildo.com/educacao/pernambuco-avanca-em-equidade-na-educacao-e-assegura-repasse-do-vaar-em-2027.html
 https://jamildo.com/cidades/metro-do-recife-vai-funcionar-em-todos-os-domingos-de-dezembro.html
 https://jamildo.com/politica/acervo-podja-antes-de-prisao-de-bolsonaro-alberto-feitosa-dizia-que-detencao-fortaleceria-direita.html
@@ -28,3 +23,8 @@ https://jamildo.com/economia/plano-do-governo-lula-nao-preve-trocar-carne-por-in
 https://jamildo.com/politica/cclj-aprova-aumento-do-salarios-para-governadora-vice-e-secretarios-de-pernambuco.html
 https://jamildo.com/educacao/paulista-reduz-horario-das-aulas-por-causa-do-calor-e-promete-climatizar-rede-ate-2028.html
 https://jamildo.com/politica/sds-repassa-r-236-milhoes-em-bonus-de-desempenho-educacional-a-militares-do-colegio-da-pm.html
+https://jamildo.com/sitemap.categoria.1.xml
+https://jamildo.com/sitemap.artigos.4.xml
+https://jamildo.com/sitemap.artigos.3.xml
+https://jamildo.com/sitemap.artigos.2.xml
+https://jamildo.com/sitemap.artigos.1.xml
