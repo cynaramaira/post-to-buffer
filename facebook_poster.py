@@ -6,7 +6,7 @@ from bs4 import BeautifulSoup
 
 PAGE_ID = os.getenv("FACEBOOK_PAGE_ID")
 ACCESS_TOKEN = os.getenv("FACEBOOK_PAGE_ACCESS_TOKEN")
-SITEMAP_URL = "https://jamildo.com/sitemap-artigos.xml"
+SITEMAP_INDEX_URL = "https://jamildo.com/sitemap.xml"
 ARQUIVO_HISTORICO = "postados_facebook.txt"
 LIMITE_HISTORICO = 30
 
@@ -26,23 +26,33 @@ def salvar_historico(lista_links):
         for link in links_recentes:
             f.write(f"{link}\n")
 
-def buscar_links_sitemap():
-    response = requests.get(SITEMAP_URL, headers=HEADERS, timeout=15)
+def ler_locs(url):
+    response = requests.get(url, headers=HEADERS, timeout=15)
     response.raise_for_status()
     root = ET.fromstring(response.content)
-    
-    urls = [elem.text.strip() for elem in root.iter() if elem.tag.endswith("loc") and elem.text]
-    return urls
+    return [elem.text.strip() for elem in root.iter() if elem.tag.endswith("loc") and elem.text]
+
+def buscar_ultimas_materias():
+    locs_index = ler_locs(SITEMAP_INDEX_URL)
+    sitemaps_artigos = [u for u in locs_index if "sitemap.artigos." in u and u.endswith(".xml")]
+
+    if not sitemaps_artigos:
+        return []
+
+    ultimo_sitemap = sitemaps_artigos[-1]
+    urls_artigos = [u for u in ler_locs(ultimo_sitemap) if not u.endswith(".xml")]
+
+    return urls_artigos[-5:]
 
 def extrair_titulo(url):
     try:
         resp = requests.get(url, headers=HEADERS, timeout=15)
         soup = BeautifulSoup(resp.content, "html.parser")
-        
+
         og_title = soup.find("meta", property="og:title")
         if og_title and og_title.get("content"):
             return og_title["content"].strip()
-            
+
         if soup.title and soup.title.string:
             return soup.title.string.split(" - Jamildo")[0].strip()
     except Exception as e:
@@ -51,13 +61,12 @@ def extrair_titulo(url):
 
 def postar_no_facebook():
     historico = carregar_historico()
-    urls_sitemap = buscar_links_sitemap()
-    
-    if not urls_sitemap:
+    ultimas_urls = buscar_ultimas_materias()
+
+    if not ultimas_urls:
         print("Nenhuma URL encontrada no sitemap.")
         return
 
-    ultimas_urls = list(reversed(urls_sitemap[:5]))
     urls_pendentes = [link for link in ultimas_urls if link not in historico]
 
     if not urls_pendentes:
@@ -76,15 +85,15 @@ def postar_no_facebook():
         }
 
         response = requests.post(api_url, data=payload, timeout=15)
-        
+
         if response.status_code == 200:
             print(f"Publicado com sucesso: {titulo or link}")
             historico.append(link)
             salvar_historico(historico)
-            
-            # Aguarda 15 segundos apenas se houver outra matéria na fila
+
+            # Espaçamento de 20 segundos entre publicações na página do Facebook
             if indice < len(urls_pendentes) - 1:
-                time.sleep(15)
+                time.sleep(20)
         else:
             print(f"Erro ao publicar '{link}': {response.json()}")
             print("Interrompendo envios nesta rodada para evitar bloqueio por rajada.")
