@@ -1,9 +1,10 @@
 import os
+import time
 import requests
 import xml.etree.ElementTree as ET
 from bs4 import BeautifulSoup
 
-SITEMAP_URL = "https://jamildo.com/sitemap-artigos.xml"
+SITEMAP_INDEX_URL = "https://jamildo.com/sitemap.xml"
 STATE_FILE = "last_posted_article.txt"
 
 BUFFER_ACCESS_TOKEN = os.environ.get("BUFFER_ACCESS_TOKEN")
@@ -26,26 +27,48 @@ def save_last_posted_url(article_url):
     with open(STATE_FILE, "w", encoding="utf-8") as file:
         file.write(article_url)
 
+def get_latest_article_url():
+    res_index = requests.get(SITEMAP_INDEX_URL, headers=HEADERS, timeout=15)
+    res_index.raise_for_status()
+    root_index = ET.fromstring(res_index.content)
+
+    locs_index = [el.text.strip() for el in root_index.iter() if el.tag.endswith("loc") and el.text]
+    sitemaps_artigos = [u for u in locs_index if "sitemap.artigos." in u and u.endswith(".xml")]
+
+    if not sitemaps_artigos:
+        return ""
+
+    ultimo_sitemap = sitemaps_artigos[-1]
+
+    res_artigos = requests.get(ultimo_sitemap, headers=HEADERS, timeout=15)
+    res_artigos.raise_for_status()
+    root_artigos = ET.fromstring(res_artigos.content)
+
+    urls_artigos = [
+        el.text.strip()
+        for el in root_artigos.iter()
+        if el.tag.endswith("loc") and el.text and not el.text.strip().endswith(".xml")
+    ]
+
+    if not urls_artigos:
+        return ""
+
+    return urls_artigos[-1]
+
 def get_article_text(url):
-    """
-    Extrai preferencialmente a linha fina (og:description).
-    Se não encontrar, usa o título principal como fallback.
-    """
     try:
         res = requests.get(url, headers=HEADERS, timeout=10)
         if res.status_code == 200:
             soup = BeautifulSoup(res.text, "html.parser")
-            
-            # 1. Tenta pegar a Linha Fina (subtítulo)
+
             og_desc = soup.find("meta", property="og:description")
             if og_desc and og_desc.get("content") and og_desc["content"].strip():
                 return og_desc["content"].strip()
-            
+
             meta_desc = soup.find("meta", attrs={"name": "description"})
             if meta_desc and meta_desc.get("content") and meta_desc["content"].strip():
                 return meta_desc["content"].strip()
 
-            # 2. Se não tiver linha fina, pega o título principal
             og_title = soup.find("meta", property="og:title")
             if og_title and og_title.get("content"):
                 return og_title["content"].strip()
@@ -86,7 +109,7 @@ def send_to_buffer(text):
     }
     """
 
-    for channel_id in PROFILE_IDS:
+    for indice, channel_id in enumerate(PROFILE_IDS):
         payload = {
             "query": mutation,
             "variables": {
@@ -94,7 +117,7 @@ def send_to_buffer(text):
                 "text": text
             }
         }
-        response = requests.post(BUFFER_GRAPHQL_URL, json=payload, headers=headers)
+        response = requests.post(BUFFER_GRAPHQL_URL, json=payload, headers=headers, timeout=15)
         if response.status_code == 200:
             res_data = response.json()
             errors = res_data.get("errors")
@@ -109,36 +132,19 @@ def send_to_buffer(text):
         else:
             print(f"Falha HTTP no canal {channel_id}: {response.status_code} - {response.text}")
 
+        # Espaçamento entre canais diferentes do Buffer
+        if indice < len(PROFILE_IDS) - 1:
+            time.sleep(5)
+
 def main():
     try:
-        res = requests.get(SITEMAP_URL, headers=HEADERS, timeout=15)
-        if res.status_code != 200:
-            print(f"Erro ao acessar sitemap: status {res.status_code}")
-            return
-
-        root = ET.fromstring(res.content)
-        namespace = {"ns": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-        urls = root.findall("ns:url", namespace)
-
-        if not urls:
-            urls = root.findall("url")
-
-        if not urls:
+        latest_url = get_latest_article_url()
+        if not latest_url:
             print("Nenhuma URL encontrada no sitemap.")
             return
 
-        first_url_el = urls[0].find("ns:loc", namespace)
-        if first_url_el is None:
-            first_url_el = urls[0].find("loc")
-
-        if first_url_el is None or not first_url_el.text:
-            print("Tag loc não encontrada no primeiro item.")
-            return
-
-        latest_url = first_url_el.text.strip()
         last_posted = get_last_posted_url()
 
-        # Primeira execução: salva como referência e não dispara publicações antigas
         if not last_posted:
             print("Primeira execução: gravando a última matéria como referência.")
             save_last_posted_url(latest_url)
@@ -148,11 +154,9 @@ def main():
             print(f"Nova matéria detectada: {latest_url}")
             lead_text = get_article_text(latest_url)
 
-            # Limite seguro para o post caber no X (280 chars) junto com o link
             if len(lead_text) > 200:
                 lead_text = lead_text[:197] + "..."
 
-            # Formato idêntico ao modelo: Linha Fina em cima + Link embaixo
             post_text = f"{lead_text}\n{latest_url}" if lead_text else latest_url
 
             send_to_buffer(post_text)
