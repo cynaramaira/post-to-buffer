@@ -32,6 +32,9 @@ jobs:
         run: |
           python post_site_to_buffer.py
 
+      - name: Intervalo de segurança entre APIs
+        run: sleep 10
+
       - name: Publicar no Facebook
         env:
           FACEBOOK_PAGE_ID: ${{ secrets.FACEBOOK_PAGE_ID }}
